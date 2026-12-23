@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>播放</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:#eee;overflow:hidden;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+  "Hiragino Sans GB","Microsoft YaHei",sans-serif}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+
+/* ---- 顶部浮层 ---- */
+#top{position:absolute;top:0;left:0;right:0;z-index:20;
+  display:flex;align-items:center;gap:10px;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 22px;
+  background:linear-gradient(180deg,rgba(0,0,0,.78),rgba(0,0,0,0));
+  transition:opacity .22s,transform .22s;pointer-events:none}
+#top>*{pointer-events:auto}
+#top.hide{opacity:0;transform:translateY(-8px)}
+#top.hide>*{pointer-events:none}
+#back{flex:0 0 auto;width:34px;height:34px;border:0;border-radius:50%;
+  background:rgba(255,255,255,.12);color:#fff;font-size:17px;line-height:34px;
+  text-align:center;padding:0;cursor:pointer}
+#back:active{background:rgba(255,255,255,.24)}
+#title{flex:1 1 auto;min-width:0;font-size:14px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#qbtn{flex:0 0 auto;border:0;border-radius:14px;padding:5px 11px;
+  background:rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:600;
+  cursor:pointer;white-space:nowrap}
+#qbtn:active{background:rgba(255,255,255,.26)}
+
+/* ---- 清晰度面板 ---- */
+#qmenu{position:absolute;top:calc(env(safe-area-inset-top,0px) + 48px);right:12px;
+  z-index:30;min-width:132px;padding:5px;border-radius:12px;
+  background:rgba(22,22,26,.96);box-shadow:0 8px 28px rgba(0,0,0,.6);
+  display:none;backdrop-filter:blur(12px)}
+#qmenu.on{display:block}
+#qmenu div{padding:9px 12px;border-radius:8px;font-size:13px;color:#cfcfd6;
+  cursor:pointer;display:flex;justify-content:space-between;gap:14px}
+#qmenu div:active{background:rgba(255,255,255,.1)}
+#qmenu div.sel{color:#3ea6ff;font-weight:700}
+#qmenu div span{font-size:11px;color:#77777f;font-weight:400}
+
+/* ---- 视频 ---- */
+video{position:absolute;inset:0;width:100%;height:100%;background:#000;
+  object-fit:contain}
+
+/* ---- 状态层 ---- */
+#mask{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;background:#000;
+  transition:opacity .25s}
+#mask.gone{opacity:0;pointer-events:none}
+.spin{width:34px;height:34px;border:3px solid rgba(255,255,255,.18);
+  border-top-color:#3ea6ff;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#msg{font-size:13px;color:#8d8d96;text-align:center;padding:0 32px;
+  max-width:420px;word-break:break-word}
+#msg.err{color:#ff6b6b}
+#retry{display:none;border:0;border-radius:18px;padding:8px 22px;
+  background:#3ea6ff;color:#04121f;font-size:13px;font-weight:700;cursor:pointer}
+#retry.on{display:block}
+
+/* ---- 底部进度 ---- */
+#bot{position:absolute;bottom:0;left:0;right:0;z-index:20;
+  padding:26px 14px calc(env(safe-area-inset-bottom,0px) + 10px);
+  background:linear-gradient(0deg,rgba(0,0,0,.8),rgba(0,0,0,0));
+  transition:opacity .22s;pointer-events:none}
+#bot.hide{opacity:0}
+#track{height:3px;border-radius:2px;background:rgba(255,255,255,.24);
+  position:relative;pointer-events:auto;cursor:pointer;margin-bottom:8px}
+#done{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;
+  background:#3ea6ff}
+#knob{position:absolute;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;
+  border-radius:50%;background:#fff;left:0;box-shadow:0 0 4px rgba(0,0,0,.6)}
+#nums{display:flex;justify-content:space-between;font-size:11px;
+  color:#a8a8b0;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div id="app">
+  <video id="v" playsinline webkit-playsinline x5-playsinline preload="auto"></video>
+
+  <div id="top">
+    <button id="back" aria-label="返回">‹</button>
+    <div id="title">加载中…</div>
+    <button id="qbtn">高清</button>
+  </div>
+  <div id="qmenu"></div>
+
+  <div id="mask">
+    <div class="spin" id="sp"></div>
+    <div id="msg">正在获取片源…</div>
+    <button id="retry">重试</button>
+  </div>
+
+  <div id="bot">
+    <div id="track"><div id="done"></div><div id="knob"></div></div>
+    <div id="nums"><span id="t1">00:00</span><span id="t2">00:00</span></div>
+  </div>
+</div>
+
+<script src="/web/hls.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---------- 参数 ----------
+  var Q = new URLSearchParams(location.search);
+  var VID = Q.get('vid') || '';
+  var KEY = Q.get('key') || '';
+  var DEFN = Q.get('defn') || localStorage.getItem('mr_defn') || 'fhd';
+
+  var LABEL = {
+    suhd: '臻彩', uhd: '超清 4K', fhd: '超清 1080P',
+    shd: '高清 720P', hd: '标清 480P', sd: '流畅 270P',
+    mp4: 'MP4', msd: '极速'
+  };
+
+  var v      = document.getElementById('v');
+  var top    = document.getElementById('top');
+  var bot    = document.getElementById('bot');
+  var mask   = document.getElementById('mask');
+  var msg    = document.getElementById('msg');
+  var spin   = document.getElementById('sp');
+  var retry  = document.getElementById('retry');
+  var qbtn   = document.getElementById('qbtn');
+  var qmenu  = document.getElementById('qmenu');
+  var titleEl= document.getElementById('title');
+  var track  = document.getElementById('track');
+  var done   = document.getElementById('done');
+  var knob   = document.getElementById('knob');
+  var t1     = document.getElementById('t1');
+  var t2     = document.getElementById('t2');
+
+  var hls = null;
+  var defs = [];
+  var hideTimer = 0;
+
+  // ---------- 工具 ----------
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return h ? (h + ':' + pad(m) + ':' + pad(x)) : (pad(m) + ':' + pad(x));
+  }
+  function show(m, isErr) {
+    mask.classList.remove('gone');
+    msg.className = isErr ? 'err' : '';
+    msg.textContent = m || '';
+    spin.style.display = isErr ? 'none' : 'block';
+    retry.classList.toggle('on', !!isErr);
+  }
+  function hide() { mask.classList.add('gone'); }
+
+  // 顶部/底部浮层：点屏幕切换
+  function poke() {
+    top.classList.remove('hide');
+    bot.classList.remove('hide');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () {
+      if (!v.paused) {
+        top.classList.add('hide');
+        bot.classList.add('hide');
+        qmenu.classList.remove('on');
+      }
+    }, 3200);
+  }
+  document.getElementById('app').addEventListener('click', function (e) {
+    if (e.target.closest('#top') || e.target.closest('#qmenu') ||
+        e.target.closest('#track')) return;
+    poke();
+  });
+
+  // ---------- 播放 ----------
+  function play(defn) {
+    DEFN = defn || DEFN;
+    localStorage.setItem('mr_defn', DEFN);
+    qbtn.textContent = LABEL[DEFN] || DEFN;
+    show('正在获取片源…');
+
+    var src = '/d/' + encodeURIComponent(VID) + '.m3u8?defn=' +
+              encodeURIComponent(DEFN) + (KEY ? '&key=' + encodeURIComponent(KEY) : '');
+
+    if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+    v.removeAttribute('src');
+    try { v.load(); } catch (e) {}
+
+    if (window.Hls && Hls.isSupported()) {
+      hls = new Hls({
+        maxBufferLength: 30,
+        maxMaxBufferLength: 60,
+        enableWorker: true,
+        lowLatencyMode: false,
+        fragLoadingMaxRetry: 5,
+        manifestLoadingMaxRetry: 3
+      });
+      hls.loadSource(src);
+      hls.attachMedia(v);
+      hls.on(Hls.Events.MANIFEST_PARSED, function () {
+        hide();
+        v.play().catch(function () { poke(); });
+      });
+      hls.on(Hls.Events.ERROR, function (_, d) {
+        if (!d || !d.fatal) return;
+        if (d.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          show('网络异常，正在重试…', false);
+          setTimeout(function () { try { hls.startLoad(); } catch (e) {} }, 1200);
+          // 连续重试仍失败则报错
+          setTimeout(function () {
+            if (mask.classList.contains('gone') === false &&
+                !msg.className) show('片源加载失败：' + (d.details || ''), true);
+          }, 12000);
+        } else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          try { hls.recoverMediaError(); } catch (e) { show('解码失败', true); }
+        } else {
+          show('播放失败：' + (d.details || d.type || ''), true);
+        }
+      });
+    } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.src = src;
+      v.addEventListener('loadedmetadata', function () { hide(); v.play().catch(function(){}); }, { once: true });
+      v.addEventListener('error', function () { show('原生 HLS 播放失败', true); }, { once: true });
+    } else {
+      show('当前 WebView 不支持 HLS', true);
+    }
+  }
+
+  // ---------- 进度 ----------
+  function paint() {
+    var d = v.duration || 0, c = v.currentTime || 0;
+    var p = d ? (c / d * 100) : 0;
+    done.style.width = p + '%';
+    knob.style.left = p + '%';
+    t1.textContent = fmt(c);
+    t2.textContent = fmt(d);
+  }
+  v.addEventListener('timeupdate', paint);
+  v.addEventListener('durationchange', paint);
+  v.addEventListener('play', poke);
+  v.addEventListener('pause', function () {
+    top.classList.remove('hide');
+    bot.classList.remove('hide');
+    clearTimeout(hideTimer);
+  });
+
+  track.addEventListener('click', function (e) {
+    var r = track.getBoundingClientRect();
+    var p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    if (v.duration) v.currentTime = p * v.duration;
+    poke();
+  });
+
+  // ---------- 清晰度 ----------
+  function buildMenu() {
+    qmenu.innerHTML = '';
+    if (!defs.length) return;
+    defs.forEach(function (d) {
+      var el = document.createElement('div');
+      el.className = (d.name === DEFN ? 'sel' : '');
+      el.innerHTML = '<span style="color:inherit;font-weight:inherit">' +
+                     (LABEL[d.name] || d.name) + '</span><span>' + d.name + '</span>';
+      el.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        qmenu.classList.remove('on');
+        if (d.name !== DEFN) play(d.name);
+        poke();
+      });
+      qmenu.appendChild(el);
+    });
+  }
+
+  qbtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    qmenu.classList.toggle('on');
+    poke();
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#qmenu') && !e.target.closest('#qbtn'))
+      qmenu.classList.remove('on');
+  });
+
+  function loadDefs() {
+    var u = '/api/defns?vid=' + encodeURIComponent(VID) +
+            (KEY ? '&key=' + encodeURIComponent(KEY) : '');
+    fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) return;
+      if (j.title) titleEl.textContent = j.title;
+      defs = (j.defs || []).filter(function (d) {
+        return d.sb && d.sb !== '0' && (d.lmt === '0' || d.lmt === '1' || d.lmt === '');
+      });
+      if (!defs.length) defs = j.defs || [];
+      // 当前档位不在可播列表里 → 自动落到服务端选的档
+      var has = defs.some(function (d) { return d.name === DEFN; });
+      if (!has && j.pick) DEFN = j.pick;
+      buildMenu();
+      qbtn.textContent = LABEL[DEFN] || DEFN;
+    }).catch(function () {});
+  }
+
+  // ---------- 返回 ----------
+  document.getElementById('back').addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (window.MRBridge && window.MRBridge.back) window.MRBridge.back();
+    else if (history.length > 1) history.back();
+  });
+
+  // ---------- 启动 ----------
+  retry.addEventListener('click', function (e) {
+    e.stopPropagation();
+    play(DEFN);
+  });
+
+  if (!VID) {
+    show('缺少 vid 参数', true);
+  } else {
+    titleEl.textContent = VID;
+    loadDefs();
+    play(DEFN);
+    poke();
+  }
+})();
+</script>
+</body>
+</html>
