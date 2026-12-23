@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会员中转 · 服务状态</title>
+<style>
+:root{--bg:#0a0c11;--card:#12151d;--line:#242a38;--txt:#e8ecf5;--dim:#8892a6;
+  --ok:#3fcf8e;--warn:#e8b04b;--bad:#ef6b78;--acc:#5b8cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);min-height:100vh;
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  display:grid;place-items:center;padding:24px}
+.card{width:100%;max-width:560px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:26px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.mark{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#5b8cff,#8b5cf6);
+  display:grid;place-items:center;font-weight:700}
+h1{font-size:16px;margin:0}
+.sub{font-size:11px;color:var(--dim)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 11px;border-radius:99px;
+  background:#3fcf8e14;color:#68dfa6;margin-left:auto}
+.pill.bad{background:#ef6b7814;color:#ff97a1}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.kpi{background:#0e1118;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpi .k{font-size:11px;color:var(--dim)}
+.kpi .v{font-size:24px;font-weight:650;letter-spacing:-.6px;margin-top:4px}
+.kpi .v small{font-size:12px;color:var(--dim);font-weight:400}
+footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);
+  font-size:11px;color:#6d768a;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<div class="card">
+  <header>
+    <div class="mark">中</div>
+    <div><h1>会员中转服务</h1><div class="sub">RELAY · PUBLIC STATUS</div></div>
+    <div class="pill" id="pill"><span class="dot"></span><span id="pill-t">运行中</span></div>
+  </header>
+  <div class="grid">
+    <div class="kpi"><div class="k">今日请求</div><div class="v" id="req">—</div></div>
+    <div class="kpi"><div class="k">今日播放</div><div class="v" id="play">—</div></div>
+    <div class="kpi"><div class="k">在线设备</div><div class="v" id="dev">—</div></div>
+    <div class="kpi"><div class="k">连续运行</div><div class="v" id="up">—</div></div>
+  </div>
+  <footer>
+    <span id="sess">会员会话 —</span>
+    <span id="ts">—</span>
+  </footer>
+</div>
+<script>
+function dur(s){if(s<60)return s+' 秒';if(s<3600)return Math.floor(s/60)+' 分';
+  if(s<86400)return Math.floor(s/3600)+' 小时';return Math.floor(s/86400)+' 天';}
+async function tick(){
+  try{
+    var r=await fetch('/status-api',{cache:'no-store'});
+    var j=await r.json();
+    document.getElementById('req').textContent=(j.today&&j.today.req||0).toLocaleString();
+    document.getElementById('play').textContent=(j.today&&j.today.play||0).toLocaleString();
+    document.getElementById('dev').textContent=j.devices&&j.devices.online||0;
+    document.getElementById('up').textContent=dur(j.uptime||0);
+    var ok=j.session&&j.session.logged_in;
+    document.getElementById('sess').textContent='会员会话 '+(ok?'正常':'未就绪');
+    var p=document.getElementById('pill');
+    p.className='pill'+(ok?'':' bad');
+    document.getElementById('pill-t').textContent=ok?'运行中':'会话未就绪';
+    document.getElementById('ts').textContent=new Date().toLocaleTimeString('zh-CN');
+  }catch(e){
+    document.getElementById('pill').className='pill bad';
+    document.getElementById('pill-t').textContent='连接失败';
+  }
+}
+tick();setInterval(tick,10000);
+</script>
+</body>
+</html>
