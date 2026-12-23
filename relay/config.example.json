@@ -1,0 +1,33 @@
+{
+  "_comment": [
+    "配置模板。真实文件是 relay/config.json，已在 .gitignore 里排除。",
+    "第一次部署：cp relay/config.example.json relay/config.json，然后填 device 与 admin_token。",
+    "device 六项要和 session_blob 里那份会员会话同源，否则上游会按另一台设备处理。",
+    "relay_key 留空 = 不校验，任何拿到地址的人都能用你的会员 Cookie。生产环境务必填。"
+  ],
+  "network": {
+    "listen_host": "0.0.0.0",
+    "listen_port": 8080,
+    "public_base": "",
+    "mock": false
+  },
+  "upstream": {
+    "getinfo": "https://vv.video.qq.com/getinfo",
+    "getvinfo": "https://vv6.video.qq.com/getvinfo",
+    "vinfo_ua": "qqlive",
+    "api_host": "https://pbaccess.video.qq.com",
+    "appver": "9.04.95.32581"
+  },
+  "device": {
+    "guid": "",
+    "qimei36": "",
+    "model": "",
+    "brand": "",
+    "build": "",
+    "android_id": "",
+    "sdk": 33
+  },
+  "account": {},
+  "admin_token": "",
+  "relay_key": ""
+}
