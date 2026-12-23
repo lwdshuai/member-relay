@@ -1,0 +1,27 @@
+# 用法（在仓库根目录执行）：
+#   docker compose -f deploy/docker/docker-compose.yml up -d --build
+# 首次启动后控制台密码在：deploy/docker/data/admin-password.txt
+
+services:
+  relay:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    image: member-relay:1.1.0
+    container_name: member-relay
+    restart: unless-stopped
+    # 只绑本机，公网入口交给 Nginx / Caddy 反代，别把 8080 直接暴露出去
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      - RELAY_STATE=/data/state.json
+      - RELAY_STREAMS=/data/streams.json
+      # 改成你实际对外访问的地址，客户端靠它拼分片地址
+      # - PUBLIC_BASE=https://relay.example.com
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
