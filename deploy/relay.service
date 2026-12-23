@@ -1,0 +1,22 @@
+[Unit]
+Description=Member Relay (Tencent Video session relay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 改成实际部署路径与运行用户
+WorkingDirectory=/opt/member-relay/relay
+ExecStart=/usr/bin/python3 /opt/member-relay/relay/server.py
+Restart=always
+RestartSec=3
+
+# 只允许服务用户读写状态与密码文件
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
