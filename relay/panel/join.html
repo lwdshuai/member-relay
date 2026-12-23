@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>添加账号 · 会员中转</title>
+<style>
+  :root{
+    --bg:#0e1117; --card:#161b24; --line:#242c3a; --tx:#e6ebf5; --dim:#8b97ab;
+    --ok:#3fcf8e; --warn:#e0b341; --err:#ef6b78; --acc:#5b8cff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;padding:22px 18px 40px;background:var(--bg);color:var(--tx);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+  }
+  .hd{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+  .mark{
+    width:34px;height:34px;border-radius:9px;flex:none;
+    background:linear-gradient(135deg,#5b8cff,#3fcf8e);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700;color:#0b1020;font-size:15px;
+  }
+  .hd b{font-size:15px;font-weight:600;display:block;line-height:1.3}
+  .hd small{color:var(--dim);font-size:12px;letter-spacing:.4px}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:22px 18px;margin-bottom:14px;
+  }
+  .icon{font-size:34px;line-height:1;margin-bottom:12px;display:block}
+  h1{font-size:19px;margin:0 0 8px;font-weight:600}
+  p{margin:0;color:var(--dim);font-size:13.5px}
+  .dotline{display:flex;align-items:center;gap:8px;margin-top:16px;
+    padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+  .spin{
+    width:13px;height:13px;border:2px solid rgba(91,140,255,.28);
+    border-top-color:var(--acc);border-radius:50%;animation:sp .8s linear infinite;flex:none;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .state-ok .icon{color:var(--ok)} .state-err .icon{color:var(--err)}
+  .state-ok h1{color:var(--ok)} .state-err h1{color:var(--err)}
+  details{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+  summary{color:var(--dim);font-size:13px;cursor:pointer;outline:none}
+  textarea{
+    width:100%;min-height:110px;margin-top:12px;padding:12px;resize:vertical;
+    background:#0f131a;border:1px solid var(--line);border-radius:9px;color:var(--tx);
+    font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  textarea:focus{outline:none;border-color:#3a465c}
+  button{
+    width:100%;margin-top:12px;padding:13px;border:none;border-radius:10px;
+    background:var(--acc);color:#fff;font-size:15px;font-weight:600;
+  }
+  button:disabled{opacity:.5}
+  .msg{margin-top:12px;font-size:13px;min-height:18px}
+  .msg.ok{color:var(--ok)} .msg.err{color:var(--err)}
+  .kv{font-size:13px;color:var(--dim);margin-top:6px;word-break:break-all}
+  .kv b{color:var(--tx);font-weight:500}
+</style>
+</head>
+<body>
+<div class="hd">
+  <div class="mark">中</div>
+  <div><b>会员中转</b><small>RELAY · 添加账号</small></div>
+</div>
+
+<div class="card" id="card">
+  <span class="icon" id="icon">📱</span>
+  <h1 id="title">正在配对…</h1>
+  <p id="desc">请保持此页面打开。</p>
+  <div class="dotline"><span class="spin" id="spin"></span><span id="hint">等待手机端上报登录态</span></div>
+
+  <details id="manual">
+    <summary>没有自动上报？手动粘贴 cookie</summary>
+    <textarea id="ck" placeholder="vqq_appid=…;vqq_openid=…;vqq_vuserid=…;vqq_vusession=…"></textarea>
+    <button id="sub">提交</button>
+    <div class="msg" id="mmsg"></div>
+  </details>
+</div>
+
+<div class="kv" id="meta"></div>
+
+<script>
+(function () {
+  var m = location.pathname.match(/\/join\/([^\/]+)/);
+  var TOKEN = m ? m[1] : "";
+  var timer = null, done = false;
+
+  function $(id) { return document.getElementById(id); }
+  function setState(cls, icon, title, desc) {
+    $('card').className = 'card ' + (cls || '');
+    $('icon').textContent = icon;
+    $('title').textContent = title;
+    $('desc').textContent = desc;
+  }
+
+  function stopWait() {
+    if (timer) { clearInterval(timer); timer = null; }
+    $('spin').style.display = 'none';
+    $('manual').style.display = 'none';
+  }
+
+  function poll() {
+    fetch('/join/' + TOKEN + '/state', { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (done) return;
+        if (j.state === 'done') {
+          done = true; stopWait();
+          setState('state-ok', '✅', '添加成功', '账号已加入中转池，可以关闭此页面。');
+          $('hint').textContent = '已入池' + (j.label ? ' · ' + j.label : '');
+          setTimeout(function () { location.reload(); }, 1200);
+        } else if (j.state === 'expired' || j.state === 'unknown') {
+          done = true; stopWait();
+          setState('state-err', '⌛', '二维码已失效', '请回到控制台重新生成一个配对码。');
+        } else if (j.state === 'cancelled') {
+          done = true; stopWait();
+          setState('state-err', '🚫', '已取消', '该配对已被控制台取消。');
+        }
+      })
+      .catch(function () {});
+  }
+
+  $('sub').onclick = function () {
+    var v = $('ck').value.trim();
+    if (!v) { $('mmsg').className = 'msg err'; $('mmsg').textContent = '请先粘贴 cookie'; return; }
+    $('sub').disabled = true;
+    fetch('/join/' + TOKEN + '/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cookie: v, client: 'web-manual' })
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        $('sub').disabled = false;
+        if (j.ok) {
+          $('mmsg').className = 'msg ok';
+          $('mmsg').textContent = '已提交 · ' + (j.label || '');
+          done = true; stopWait();
+          setState('state-ok', '✅', '添加成功', '账号已加入中转池。');
+        } else {
+          $('mmsg').className = 'msg err';
+          $('mmsg').textContent = j.msg || '提交失败';
+        }
+      })
+      .catch(function () {
+        $('sub').disabled = false;
+        $('mmsg').className = 'msg err';
+        $('mmsg').textContent = '网络错误';
+      });
+  };
+
+  if (!TOKEN) {
+    setState('state-err', '⚠️', '链接无效', '缺少配对令牌，请重新扫码。');
+    stopWait();
+    return;
+  }
+  $('meta').innerHTML = '配对令牌 <b>' + TOKEN.slice(0, 8) + '…</b><br>本机地址 <b>' +
+    location.host + '</b>';
+  poll();
+  timer = setInterval(poll, 1600);
+})();
+</script>
+</body>
+</html>
