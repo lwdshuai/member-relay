@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会员中转 · 控制台</title>
+<style>
+:root{
+  --bg:#0a0c11; --card:#12151d; --card2:#0e1118; --line:#242a38;
+  --txt:#e8ecf5; --dim:#8892a6; --acc:#5b8cff; --ok:#3fcf8e; --warn:#e8b04b; --bad:#ef6b78;
+  --acc-soft:#5b8cff18; --ok-soft:#3fcf8e14; --bad-soft:#ef6b7814; --warn-soft:#e8b04b14;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--txt);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-decoration:none}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#1a1f2b;color:var(--txt);
+  padding:7px 13px;border-radius:7px;transition:.14s}
+button:hover{background:#222838;border-color:#333c50}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{background:var(--bad-soft);border-color:#3a2028;color:#ff9aa4}
+button.ghost{background:transparent}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select,textarea{font:inherit;background:#0b0e15;border:1px solid var(--line);color:var(--txt);
+  padding:8px 11px;border-radius:7px;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:#3d5b96;box-shadow:0 0 0 3px #5b8cff14}
+textarea{resize:vertical;min-height:86px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+::selection{background:#5b8cff40}
+
+/* ---------- 登录 ---------- */
+#login{display:none;place-items:center;min-height:100vh;padding:20px}
+#login.on{display:grid}
+.login-card{width:100%;max-width:372px;background:var(--card);border:1px solid var(--line);
+  border-radius:14px;padding:30px}
+.login-card .mark{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#5b8cff,#8b5cf6);
+  display:grid;place-items:center;font-weight:700;margin-bottom:18px}
+.login-card h1{font-size:19px;margin:0 0 4px}
+.login-card p{color:var(--dim);font-size:12px;margin:0 0 22px}
+.login-card label{display:block;font-size:12px;color:var(--dim);margin-bottom:6px}
+.login-card button{width:100%;margin-top:14px;padding:10px}
+.hint{margin-top:14px;font-size:11px;color:#6d768a;line-height:1.7}
+
+/* ---------- 骨架 ---------- */
+#app{display:none}
+#app.on{display:block}
+.side{position:fixed;inset:0 auto 0 0;width:216px;background:#0d1017;border-right:1px solid var(--line);
+  display:flex;flex-direction:column;padding:22px 12px 16px;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:0 10px 24px}
+.brand .mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#5b8cff,#8b5cf6);
+  display:grid;place-items:center;font-weight:700;font-size:14px}
+.brand b{font-size:15px;letter-spacing:-.2px;display:block;line-height:1.2}
+.brand small{font-size:10px;color:var(--dim)}
+.nav-label{font-size:10px;letter-spacing:1.6px;color:#5d6577;padding:10px 12px 6px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:7px;color:#9ba4b6;
+  font-size:13px;border:1px solid transparent}
+nav a:hover{background:#161b25;color:var(--txt)}
+nav a.on{background:var(--acc-soft);border-color:#5b8cff30;color:#a9c2ff}
+nav a i{font-style:normal;width:16px;text-align:center;font-size:14px;opacity:.9}
+.side-foot{margin-top:auto;padding:14px 12px 0;font-size:11px;color:#666f82;border-top:1px solid var(--line)}
+.side-foot .row{display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);display:inline-block}
+.dot.bad{background:var(--bad)}
+
+.shell{margin-left:216px;min-height:100vh}
+.top{position:sticky;top:0;z-index:20;height:62px;display:flex;align-items:center;gap:10px;
+  padding:0 28px;background:#0a0c11e8;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.crumb{font-size:12px;color:var(--dim)}
+.crumb b{color:#dfe5f1;font-weight:500}
+.sp{flex:1}
+.wrap{padding:26px 28px 60px;max-width:1320px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:22px;flex-wrap:wrap}
+.head h2{margin:0;font-size:23px;font-weight:600;letter-spacing:-.5px}
+.head p{margin:6px 0 0;font-size:12px;color:var(--dim)}
+.view{display:none}
+.view.on{display:block;animation:fade .16s ease-out}
+@keyframes fade{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ---------- 卡片 ---------- */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.grid.g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:16px 17px}
+.kpi .k{font-size:11px;color:var(--dim);letter-spacing:.3px;display:flex;justify-content:space-between;align-items:center}
+.kpi .v{font-size:27px;font-weight:650;letter-spacing:-1px;margin-top:6px;line-height:1.15}
+.kpi .v small{font-size:12px;color:var(--dim);font-weight:400;letter-spacing:0}
+.kpi .s{font-size:11px;color:var(--dim);margin-top:4px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:18px;margin-bottom:14px}
+.box>h3{margin:0 0 14px;font-size:13px;font-weight:600;color:#cdd6e6;display:flex;align-items:center;gap:8px}
+.box>h3 .sp{flex:1}
+.box .hint{font-size:11px;color:var(--dim);line-height:1.7}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.row.end{justify-content:flex-end}
+.col{display:flex;flex-direction:column;gap:9px}
+.muted{color:var(--dim);font-size:12px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.split{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}
+@media(max-width:1000px){.split{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.g6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- 表格 ---------- */
+.tw{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
+thead th{position:sticky;top:0;background:#171c26;color:#9aa4b8;font-weight:500;text-align:left;
+  padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2}
+td{padding:10px 12px;border-bottom:1px solid #1b202b;vertical-align:middle}
+tbody tr:hover{background:#ffffff04}
+td .sub{font-size:11px;color:#6f7889}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:#68dfa6}
+.pill.pending{background:var(--warn-soft);color:#f0c274}
+.pill.blocked{background:var(--bad-soft);color:#ff97a1}
+.pill.n{background:#1b2231;color:#9fb0c9}
+.pill.acc{background:var(--acc-soft);color:#9db9ff}
+.icon-btn{padding:3px 8px;font-size:11px;border-radius:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border-radius:99px;font-size:12px;padding:4px 12px;background:transparent}
+.chips button.on{background:var(--acc-soft);border-color:#5b8cff45;color:#a9c2ff}
+.search{max-width:320px}
+.empty{padding:34px;text-align:center;color:#6d768a;font-size:12px}
+
+/* ---------- 日志 ---------- */
+.logbox{background:#0b0e15;border:1px solid var(--line);border-radius:9px;max-height:60vh;overflow:auto;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+.logline{display:grid;grid-template-columns:64px 74px 1fr;gap:10px;padding:7px 12px;border-bottom:1px solid #171c26}
+.logline:last-child{border-bottom:0}
+.logline .t{color:#5f6879}
+.logline .c{color:#8f9ab0}
+.logline.warn .m{color:#f0c274}
+.logline.err .m{color:#ff97a1}
+.logline .m{color:#b9c3d6;word-break:break-all}
+
+/* ---------- 图表 ---------- */
+.chart{width:100%;height:170px;display:block}
+.legend{display:flex;gap:16px;font-size:11px;color:var(--dim);margin-top:8px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+
+/* ---------- 提示 ---------- */
+#toast{position:fixed;right:22px;bottom:22px;display:flex;flex-direction:column;gap:8px;z-index:100}
+.toast{background:#171d29;border:1px solid #2c3548;border-left:3px solid var(--acc);border-radius:8px;
+  padding:10px 14px;font-size:12.5px;box-shadow:0 10px 30px #0007;animation:fi .18s}
+.toast.ok{border-left-color:var(--ok)}
+.toast.bad{border-left-color:var(--bad)}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.modal{position:fixed;inset:0;background:#04070cc0;display:grid;place-items:center;padding:18px;z-index:90}
+.modal .mc{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:22px;
+  width:100%;max-width:420px;box-shadow:0 24px 60px #0009}
+.modal h3{margin:0 0 6px;font-size:15px}
+.modal p{margin:0 0 16px;font-size:12px;color:var(--dim)}
+.hide{display:none!important}
+.kbd{font-family:ui-monospace,monospace;background:#1b2231;border:1px solid #2b3447;border-radius:5px;
+  padding:1px 6px;font-size:11.5px;color:#a9b6cc;white-space:nowrap;display:inline-block;max-width:100%}
+.copy{font-size:11px;padding:3px 8px}
+.warnbar{background:var(--warn-soft);border:1px solid #4a3a1c;color:#e8c488;border-radius:8px;
+  padding:10px 13px;font-size:12px;margin-bottom:14px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<!-- 登录 -->
+<div id="login">
+  <form class="login-card" onsubmit="doLogin(event)">
+    <div class="mark">中</div>
+    <h1>会员中转控制台</h1>
+    <p>私有管理空间 · 设备与会话运维</p>
+    <label for="pw">管理密码</label>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="请输入后台密码" autofocus>
+    <button class="primary" type="submit">登 录</button>
+    <div class="hint" id="loginHint">忘记密码：服务器执行<br><span class="kbd">python server.py --reset-password</span></div>
+  </form>
+</div>
+
+<!-- 扫码配对弹窗 -->
+<div class="modal hide" id="pairModal">
+  <div class="mc" style="max-width:470px">
+    <h3>扫码添加账号</h3>
+    <p>用手机扫下面的码，按页面提示把该机登录态上报到中转。</p>
+    <div id="qrBox" style="display:flex;justify-content:center;padding:4px 0 14px;min-height:200px"></div>
+    <div class="row" style="justify-content:center">
+      <span class="dot" id="pairDot" style="background:#e0b341"></span>
+      <span class="muted" id="pairState">正在生成…</span>
+    </div>
+    <div style="margin-top:12px;font-size:11.5px;color:var(--dim);word-break:break-all;text-align:center"
+         id="pairUrl"></div>
+    <div class="row end" style="margin-top:18px">
+      <button class="ghost" onclick="closePair()">关闭</button>
+      <button onclick="renewPair()">换一张</button>
+    </div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="mark">中</div>
+      <div><b>会员中转</b><small>RELAY CONSOLE</small></div>
+    </div>
+    <div class="nav-label">工作空间</div>
+    <nav id="nav">
+      <a data-tab="overview" class="on"><i>▦</i>运行总览</a>
+      <a data-tab="devices"><i>▣</i>设备管理</a>
+      <a data-tab="session"><i>◎</i>会员会话</a>
+      <a data-tab="accounts"><i>❑</i>账号池</a>
+      <a data-tab="identity"><i>◈</i>设备身份</a>
+      <a data-tab="playback"><i>▷</i>播放策略</a>
+      <a data-tab="access"><i>◇</i>接入授权</a>
+      <a data-tab="logs"><i>≡</i>运行日志</a>
+      <a data-tab="system"><i>⚙</i>系统设置</a>
+    </nav>
+    <div class="side-foot">
+      <div class="row"><span class="dot" id="fdot"></span><span id="fstate">服务在线</span></div>
+      <div style="margin-top:5px" id="fup">已运行 —</div>
+    </div>
+  </aside>
+
+  <div class="shell">
+    <header class="top">
+      <div class="crumb">控制台 <span style="margin:0 7px;color:#4b5364">/</span> <b id="crumb">运行总览</b></div>
+      <div class="sp"></div>
+      <button class="ghost" onclick="refresh()">刷新</button>
+      <button class="ghost" onclick="logout()">退出</button>
+    </header>
+
+    <div class="wrap">
+
+      <!-- 总览 -->
+      <section class="view on" id="v-overview">
+        <div class="head">
+          <div><h2>运行总览</h2><p>服务指标、账号状态与设备接入情况</p></div>
+          <div class="row"><a class="muted" href="/status" target="_blank">公开状态页 →</a></div>
+        </div>
+        <div class="grid g6">
+          <div class="kpi"><div class="k">今日请求</div><div class="v" id="k-req">-</div><div class="s" id="k-req-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">今日播放</div><div class="v" id="k-play">-</div><div class="s" id="k-play-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">在线设备</div><div class="v" id="k-online">-</div><div class="s" id="k-online-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">设备总数</div><div class="v" id="k-dev">-</div><div class="s" id="k-dev-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">成功率</div><div class="v" id="k-rate">-</div><div class="s" id="k-rate-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">会员会话</div><div class="v" id="k-sess" style="font-size:19px;padding-top:5px">-</div><div class="s" id="k-sess-s">&nbsp;</div></div>
+        </div>
+
+        <div class="split">
+          <div class="box">
+            <h3>24 小时请求趋势<span class="sp"></span><span class="muted" id="chart-sum"></span></h3>
+            <div id="chart"></div>
+            <div class="legend">
+              <span><i style="background:#5b8cff"></i>请求</span>
+              <span><i style="background:#3fcf8e"></i>播放</span>
+              <span><i style="background:#ef6b78"></i>失败</span>
+            </div>
+          </div>
+          <div class="box">
+            <h3>服务信息</h3>
+            <div class="col" id="svc"></div>
+          </div>
+        </div>
+
+        <div class="box">
+          <h3>快捷操作</h3>
+          <div class="row">
+            <button onclick="go('session')">导入会员会话</button>
+            <button onclick="go('devices')">管理接入设备</button>
+            <button onclick="go('access')">生成接入码</button>
+            <button onclick="go('identity')">查看设备身份</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 账号池 -->
+      <section class="view" id="v-accounts">
+        <div class="head">
+          <div><h2>账号池</h2><p>可存多份登录态，中转只用「主账号」取流。手机扫码即可把本机登录态加进来。</p></div>
+          <div class="row">
+            <button class="primary" onclick="openPair()">扫码添加账号</button>
+            <button onclick="loadAccounts()">刷新</button>
+          </div>
+        </div>
+        <div class="grid g6">
+          <div class="kpi"><div class="k">账号总数</div><div class="v" id="a-count">-</div><div class="s" id="a-count-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">可用账号</div><div class="v" id="a-usable">-</div><div class="s">凭据完整</div></div>
+          <div class="kpi"><div class="k">当前主账号</div><div class="v" id="a-primary" style="font-size:16px;padding-top:8px">-</div><div class="s" id="a-primary-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">取流状态</div><div class="v" id="a-state" style="font-size:19px;padding-top:5px">-</div><div class="s" id="a-state-s">&nbsp;</div></div>
+          <div class="kpi"><div class="k">停用</div><div class="v" id="a-off">-</div><div class="s">不参与取流</div></div>
+          <div class="kpi"><div class="k">最近入池</div><div class="v" id="a-last" style="font-size:15px;padding-top:9px">-</div><div class="s">&nbsp;</div></div>
+        </div>
+        <div class="box">
+          <div class="tw">
+            <table>
+              <thead><tr>
+                <th>账号</th><th>来源</th><th>vuserid</th><th>refresh</th>
+                <th>上报设备</th><th>更新时间</th><th>状态</th><th style="width:230px">操作</th>
+              </tr></thead>
+              <tbody id="acc-body"><tr><td colspan="8" class="empty">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="row end" style="margin-top:12px">
+            <span class="muted" id="acc-hint"></span>
+            <button class="danger icon-btn" onclick="accPurge()">清空账号池</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 设备 -->
+      <section class="view" id="v-devices">
+        <div class="head">
+          <div><h2>设备管理</h2><p>所有上报过 <span class="kbd">/bootstrap</span> 的客户端。拉黑后该设备立即被拒。</p></div>
+          <div class="row">
+            <button onclick="devAction('approve_all')">全部授权</button>
+            <button onclick="devAction('clear_pending')">清除待授权</button>
+          </div>
+        </div>
+        <div class="box">
+          <div class="row" style="margin-bottom:12px">
+            <div class="chips" id="dev-chips">
+              <button data-st="" class="on">全部 <span id="c-all">0</span></button>
+              <button data-st="ok">已授权 <span id="c-ok">0</span></button>
+              <button data-st="pending">待授权 <span id="c-pending">0</span></button>
+              <button data-st="blocked">已拉黑 <span id="c-blocked">0</span></button>
+            </div>
+            <div class="sp"></div>
+            <input class="search" id="dev-q" placeholder="搜索 guid / 机型 / IP" oninput="renderDevices()">
+          </div>
+          <div class="tw">
+            <table>
+              <thead><tr>
+                <th style="width:30px"><input type="checkbox" style="width:auto" id="dev-all" onchange="toggleAll(this)"></th>
+                <th>设备标识</th><th>机型</th><th>客户端</th><th>IP</th>
+                <th>请求 / 播放</th><th>最近活跃</th><th>状态</th><th style="width:170px">操作</th>
+              </tr></thead>
+              <tbody id="dev-body"><tr><td colspan="9" class="empty">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="row end" style="margin-top:12px">
+            <span class="muted" id="dev-sel">未选择</span>
+            <button class="icon-btn" onclick="devBulk('approve')">授权所选</button>
+            <button class="icon-btn" onclick="devBulk('block')">拉黑所选</button>
+            <button class="danger icon-btn" onclick="devBulk('delete')">删除所选</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 会话 -->
+      <section class="view" id="v-session">
+        <div class="head"><div><h2>会员会话</h2><p>中转持有主账号登录态，所有客户端共用这一份。</p></div></div>
+        <div class="split">
+          <div class="box">
+            <h3>导入会话 Cookie<span class="sp"></span><span class="muted">整串粘贴即可</span></h3>
+            <textarea id="sess-input" placeholder="vqq_appid=101483052;vqq_openid=...;vqq_access_token=...;vqq_vuserid=...;vqq_vusession=...;vqq_refresh_token=..."></textarea>
+            <div class="row" style="margin-top:10px">
+              <button class="primary" onclick="saveSession()">保存并下发</button>
+              <button onclick="testSession()">测试有效性</button>
+              <button class="danger" onclick="clearSession()">清除会话</button>
+            </div>
+            <div class="hint" style="margin-top:12px">
+              取值方式：在已登录的腾讯视频客户端抓包，或从 App 数据目录的登录缓存导出。
+              只需 <span class="kbd">vqq_vuserid</span> + <span class="kbd">vqq_vusession</span> 即可播放；
+              带 <span class="kbd">vqq_refresh_token</span> 可延长可用时间。
+            </div>
+          </div>
+          <div class="box">
+            <h3>当前状态<span class="sp"></span><span class="pill n" id="sess-source">—</span></h3>
+            <div class="col" id="sess-view"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 身份 -->
+      <section class="view" id="v-identity">
+        <div class="head">
+          <div><h2>设备身份</h2><p>服务端按这套身份记账。所有客户端对齐它，设备位恒为 1。</p></div>
+          <div class="row"><button onclick="regenIdentity()">重新生成</button></div>
+        </div>
+        <div class="warnbar">改动后需让客户端重新进入（杀进程重启）才会拉取新身份；同一时间只应有一套身份对外，否则服务端会看到两台设备。</div>
+        <div class="split">
+          <div class="box">
+            <h3>身份字段</h3>
+            <div class="col" id="id-form"></div>
+            <div class="row" style="margin-top:14px">
+              <button class="primary" onclick="saveIdentity()">保存身份</button>
+              <button onclick="loadIdentity()">还原</button>
+            </div>
+          </div>
+          <div class="box">
+            <h3>说明</h3>
+            <div class="hint" style="line-height:1.9">
+              <b style="color:#cdd6e6">guid</b> —— 设备唯一标识，请求参数与 Cookie 都会带，是最关键的一项。<br><br>
+              <b style="color:#cdd6e6">qimei36</b> —— 腾讯设备指纹，长度 36；前 16 位会作为 qimei 使用。<br><br>
+              <b style="color:#cdd6e6">model / brand / sdk</b> —— 机型画像，需与 UA 保持一致，避免自相矛盾触发风控。<br><br>
+              修改 guid 后，旧设备记录会保留在台账中，可在设备管理里删除。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 播放 -->
+      <section class="view" id="v-playback">
+        <div class="head"><div><h2>播放策略</h2><p>影响所有客户端的默认取流行为。</p></div></div>
+        <div class="split">
+          <div class="box">
+            <h3>默认参数</h3>
+            <div class="col">
+              <div>
+                <label class="muted" style="display:block;margin-bottom:6px">默认清晰度</label>
+                <select id="p-defn">
+                  <option value="sd">流畅 SD</option>
+                  <option value="hd">高清 HD</option>
+                  <option value="fhd">超清 FHD</option>
+                  <option value="2k">2K</option>
+                  <option value="4k">4K（需 DRM，中转不支持）</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" style="display:block;margin-bottom:6px">最大并发播放（0 = 不限）</label>
+                <input id="p-max" type="number" min="0" max="64">
+              </div>
+              <div class="row" style="margin-top:6px">
+                <button class="primary" onclick="savePlayback()">保存</button>
+              </div>
+            </div>
+          </div>
+          <div class="box">
+            <h3>上游</h3>
+            <div class="col" id="up-view"></div>
+            <div class="hint" style="margin-top:10px">上游地址在 <span class="kbd">config.json</span> 中配置，修改后需重启服务。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 接入 -->
+      <section class="view" id="v-access">
+        <div class="head"><div><h2>接入授权</h2><p>控制谁能把设备挂到这台中转上。</p></div></div>
+        <div class="split">
+          <div class="box">
+            <h3>接入闸</h3>
+            <div class="row" style="justify-content:space-between;padding:4px 0 14px">
+              <div>
+                <div>新设备需授权码</div>
+                <div class="muted" style="margin-top:4px">开启后，未授权设备访问 <span class="kbd">/bootstrap</span> 会收到 403，需在设备管理放行或用接入码自动放行。</div>
+              </div>
+              <button id="gate-btn" onclick="toggleGate()">—</button>
+            </div>
+            <div style="border-top:1px solid var(--line);padding-top:14px">
+              <div class="row" style="justify-content:space-between">
+                <div>
+                  <div class="muted" style="margin-bottom:6px">接入码</div>
+                  <div class="mono" id="code" style="font-size:19px;letter-spacing:4px;color:#a9c2ff">--------</div>
+                </div>
+                <div class="row">
+                  <button class="copy" onclick="copyCode()">复制</button>
+                  <button class="copy" onclick="regenCode()">重置</button>
+                </div>
+              </div>
+              <div class="hint" style="margin-top:10px">客户端访问 <span class="kbd">/bootstrap?code=接入码</span> 即自动放行并登记。</div>
+            </div>
+          </div>
+          <div class="box">
+            <h3>接入地址</h3>
+            <div class="col" id="access-view"></div>
+          </div>
+        </div>
+        <div class="box">
+          <h3>客户端接入步骤</h3>
+          <div class="hint" style="line-height:2">
+            1. 手机装 LSPosed 模块（或临时用 frida 注入），把中转地址填成上面这个。<br>
+            2. 打开腾讯视频，模块自动拉取设备身份与会话，日志出现「全部 Hook 就绪」。<br>
+            3. 回到本页，设备管理里能看到这台设备即为接入成功。<br>
+            4. 换设备时不需要重新登录账号，同一套身份继续用。
+          </div>
+        </div>
+      </section>
+
+      <!-- 日志 -->
+      <section class="view" id="v-logs">
+        <div class="head">
+          <div><h2>运行日志</h2><p>只保留最近 400 条，敏感参数已脱敏。</p></div>
+          <div class="row">
+            <select id="log-cat" style="width:150px" onchange="loadLogs()"><option value="">全部分类</option></select>
+            <button onclick="loadLogs()">刷新</button>
+            <button class="danger" onclick="clearLogs()">清空</button>
+          </div>
+        </div>
+        <div class="box" style="padding:0;overflow:hidden">
+          <div class="logbox" id="logbox"><div class="empty">加载中…</div></div>
+        </div>
+      </section>
+
+      <!-- 系统 -->
+      <section class="view" id="v-system">
+        <div class="head"><div><h2>系统设置</h2><p>密码、备份与危险操作。</p></div></div>
+        <div class="split">
+          <div class="box">
+            <h3>修改管理密码</h3>
+            <div class="col">
+              <input id="pw-old" type="password" placeholder="原密码" autocomplete="current-password">
+              <input id="pw-new" type="password" placeholder="新密码（至少 6 位）" autocomplete="new-password">
+              <input id="pw-new2" type="password" placeholder="确认新密码" autocomplete="new-password">
+              <div class="row"><button class="primary" onclick="changePw()">更新密码</button></div>
+            </div>
+          </div>
+          <div class="box">
+            <h3>数据与备份</h3>
+            <div class="col">
+              <div class="row">
+                <button onclick="exportData(true)">导出备份（脱敏）</button>
+                <button onclick="exportData(false)">导出完整备份</button>
+              </div>
+              <div class="hint">完整备份含会话 Cookie，请勿上传公开网盘。状态文件：<span class="kbd" id="state-path">state.json</span></div>
+            </div>
+            <h3 style="margin-top:20px">系统信息</h3>
+            <div class="col" id="sys-view"></div>
+          </div>
+        </div>
+        <div class="box">
+          <h3>危险操作</h3>
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <div>清空全部设备记录</div>
+              <div class="muted" style="margin-top:4px">只删台账，不影响设备身份与会话。下次接入会重新登记。</div>
+            </div>
+            <button class="danger" onclick="purgeDevices()">清空台账</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="modal"></div>
+
+<script>
+/* ============================ 基础设施 ============================ */
+var S = { tab: 'overview', dev: [], devStatus: '', ov: null, pw: null };
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+  });
+}
+function toast(msg, kind) {
+  var d = document.createElement('div');
+  d.className = 'toast ' + (kind || '');
+  d.textContent = msg;
+  $('#toast').appendChild(d);
+  setTimeout(function () { d.remove(); }, 3200);
+}
+function ago(ts) {
+  if (!ts) return '—';
+  var d = Math.floor(Date.now() / 1000 - ts);
+  if (d < 0) return '刚刚';
+  if (d < 60) return d + ' 秒前';
+  if (d < 3600) return Math.floor(d / 60) + ' 分钟前';
+  if (d < 86400) return Math.floor(d / 3600) + ' 小时前';
+  return Math.floor(d / 86400) + ' 天前';
+}
+function fmtDate(ts) {
+  if (!ts) return '—';
+  var d = new Date(ts * 1000), p = function (n) { return n < 10 ? '0' + n : n; };
+  return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function dur(sec) {
+  if (sec < 60) return sec + ' 秒';
+  if (sec < 3600) return Math.floor(sec / 60) + ' 分钟';
+  if (sec < 86400) return Math.floor(sec / 3600) + ' 小时 ' + Math.floor(sec % 3600 / 60) + ' 分';
+  return Math.floor(sec / 86400) + ' 天 ' + Math.floor(sec % 86400 / 3600) + ' 小时';
+}
+function num(n) { return (n || 0).toLocaleString('zh-CN'); }
+
+async function api(path, opt) {
+  opt = opt || {};
+  var r = await fetch('/panel-api' + path, {
+    method: opt.method || 'GET',
+    headers: Object.assign({ 'Content-Type': 'application/json' }, opt.headers || {}),
+    body: opt.body ? JSON.stringify(opt.body) : undefined,
+    credentials: 'same-origin'
+  });
+  var j = null;
+  try { j = await r.json(); } catch (e) { j = { ok: false, msg: 'HTTP ' + r.status }; }
+  if (r.status === 401) { showLogin(); throw new Error('unauthorized'); }
+  return j;
+}
+
+/* ============================ 登录 ============================ */
+function showLogin() {
+  $('#app').classList.remove('on');
+  $('#login').classList.add('on');
+  setTimeout(function () { try { $('#pw').focus(); } catch (e) {} }, 30);
+}
+async function doLogin(ev) {
+  ev.preventDefault();
+  var pw = $('#pw').value;
+  if (!pw) return;
+  var j = await api('/login', { method: 'POST', body: { password: pw } });
+  if (j.ok) { $('#pw').value = ''; $('#login').classList.remove('on'); $('#app').classList.add('on'); boot(); }
+  else { $('#loginHint').textContent = j.msg || '密码错误'; $('#loginHint').style.color = '#ff97a1'; }
+}
+async function logout() {
+  await api('/logout', { method: 'POST' });
+  showLogin();
+}
+
+/* ============================ 导航 ============================ */
+var TITLES = {
+  overview: '运行总览', devices: '设备管理', session: '会员会话', accounts: '账号池',
+  identity: '设备身份',
+  playback: '播放策略', access: '接入授权', logs: '运行日志', system: '系统设置'
+};
+function go(tab) {
+  S.tab = tab;
+  $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.tab === tab); });
+  $$('.view').forEach(function (v) { v.classList.toggle('on', v.id === 'v-' + tab); });
+  $('#crumb').textContent = TITLES[tab] || tab;
+  location.hash = tab;
+  refresh();
+}
+$$('#nav a').forEach(function (a) { a.onclick = function () { go(a.dataset.tab); }; });
+
+/* ============================ 总览 ============================ */
+function renderOverview(o) {
+  S.ov = o;
+  $('#k-req').textContent = num(o.today.req);
+  $('#k-req-s').textContent = '累计 ' + num(o.total);
+  $('#k-play').textContent = num(o.today.play);
+  $('#k-play-s').textContent = '分片 ' + num(o.stream);
+  $('#k-online').innerHTML = num(o.devices.online) + ' <small>/ ' + num(o.devices.total) + '</small>';
+  $('#k-online-s').textContent = '5 分钟内活跃';
+  $('#k-dev').textContent = num(o.devices.total);
+  $('#k-dev-s').textContent = '待授权 ' + num(o.devices.pending) + ' · 拉黑 ' + num(o.devices.blocked);
+  $('#k-rate').innerHTML = o.rate + '<small>%</small>';
+  $('#k-rate-s').textContent = '失败 ' + num(o.fail);
+  $('#k-sess').textContent = o.session && o.session.logged_in ? '已登录' : '未登录';
+  $('#k-sess').style.color = o.session && o.session.logged_in ? 'var(--ok)' : 'var(--bad)';
+  $('#k-sess-s').textContent = o.session && o.session.logged_in
+    ? ('vuserid ' + (o.session.vuserid || '').slice(-6)) : '去会员会话导入';
+
+  $('#fup').textContent = '已运行 ' + dur(o.uptime);
+  $('#fdot').className = 'dot';
+
+  var svc = o.server || {};
+  $('#svc').innerHTML = [
+    kv('监听地址', esc(svc.listen || '-')),
+    kv('对外地址', '<span class="mono">' + esc(svc.base || '-') + '</span>'),
+    kv('上游 getinfo', '<span class="mono" style="font-size:11px">' + esc(svc.upstream || '-') + '</span>'),
+    kv('客户端版本', esc(svc.appver || '-')),
+    kv('自测模式', svc.mock ? '<span class="pill pending">mock</span>' : '<span class="pill ok">关闭</span>'),
+    kv('启动时间', fmtDate(o.started_at)),
+    kv('最近成功', ago(o.last_ok))
+  ].join('');
+
+  // 曲线
+  var s = o.series || [];
+  $('#chart').innerHTML = barChart(s);
+  var sum = s.reduce(function (a, b) { return a + b.req; }, 0);
+  $('#chart-sum').textContent = '近 24h 共 ' + num(sum) + ' 次';
+}
+
+function kv(k, v) {
+  return '<div class="row" style="justify-content:space-between;gap:14px;padding:3px 0">' +
+    '<span class="muted">' + k + '</span><span style="text-align:right">' + v + '</span></div>';
+}
+
+function barChart(series) {
+  if (!series.length) return '<div class="empty">暂无数据</div>';
+  var W = 720, H = 170, pad = 8, n = series.length;
+  var max = Math.max.apply(null, series.map(function (d) { return d.req; }).concat([1]));
+  var bw = (W - pad * 2) / n;
+  var bars = '', line = [];
+  series.forEach(function (d, i) {
+    var h = Math.round((d.req / max) * (H - 26));
+    var x = pad + i * bw;
+    if (d.req > 0) {
+      bars += '<rect x="' + (x + 1.5) + '" y="' + (H - 18 - h) + '" width="' + Math.max(1, bw - 3) +
+        '" height="' + h + '" rx="2" fill="#5b8cff" opacity="' + (0.35 + 0.55 * (d.req / max)) + '"></rect>';
+    }
+    var ph = Math.round((d.play / max) * (H - 26));
+    line.push((x + bw / 2) + ',' + (H - 18 - ph));
+  });
+  var labels = '';
+  [0, 6, 12, 18, 23].forEach(function (i) {
+    if (series[i]) labels += '<text x="' + (pad + i * bw + bw / 2) + '" y="' + (H - 2) +
+      '" fill="#5f6879" font-size="10" text-anchor="middle">' + series[i].label + '</text>';
+  });
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+    '<line x1="0" y1="' + (H - 18) + '" x2="' + W + '" y2="' + (H - 18) + '" stroke="#242a38"/>' +
+    bars +
+    '<polyline points="' + line.join(' ') + '" fill="none" stroke="#3fcf8e" stroke-width="1.6" stroke-linejoin="round"/>' +
+    labels + '</svg>';
+}
+
+/* ============================ 设备 ============================ */
+function renderDevices() {
+  var q = ($('#dev-q').value || '').toLowerCase();
+  var st = S.devStatus;
+  var list = (S.dev || []).filter(function (d) {
+    if (st && d.status !== st) return false;
+    if (!q) return true;
+    return ((d.guid || '') + ' ' + (d.model || '') + ' ' + (d.client || '') + ' ' + (d.ip || ''))
+      .toLowerCase().indexOf(q) >= 0;
+  });
+  var c = S.devCounts || {};
+  $('#c-all').textContent = c.total || 0;
+  $('#c-ok').textContent = c.ok || 0;
+  $('#c-pending').textContent = c.pending || 0;
+  $('#c-blocked').textContent = c.blocked || 0;
+
+  if (!list.length) {
+    $('#dev-body').innerHTML = '<tr><td colspan="9" class="empty">没有符合条件的设备</td></tr>';
+    return;
+  }
+  var pill = { ok: 'ok', pending: 'pending', blocked: 'blocked' };
+  var label = { ok: '已授权', pending: '待授权', blocked: '已拉黑' };
+  $('#dev-body').innerHTML = list.map(function (d) {
+    var sel = d.status === 'blocked' ? 'blocked' : d.status;
+    return '<tr>' +
+      '<td><input type="checkbox" class="dev-ck" style="width:auto" value="' + esc(d.guid) + '" onchange="selCount()"></td>' +
+      '<td><div class="mono">' + esc((d.guid || '').slice(0, 16)) + '</div><div class="sub">' + esc((d.guid || '').slice(16)) + '</div></td>' +
+      '<td>' + esc(d.model || '—') + '<div class="sub">' + esc(d.brand || '') + (d.sdk ? ' · SDK ' + d.sdk : '') + '</div></td>' +
+      '<td><span class="pill n">' + esc(d.client || 'client') + '</span></td>' +
+      '<td class="mono">' + esc(d.ip || '—') + '</td>' +
+      '<td>' + num(d.requests) + ' <span class="sub">/ ' + num(d.plays) + '</span></td>' +
+      '<td>' + ago(d.last_seen) + '<div class="sub">首次 ' + ago(d.first_seen) + '</div></td>' +
+      '<td><span class="pill ' + pill[sel] + '">' + label[sel] + '</span></td>' +
+      '<td>' +
+        (d.status !== 'ok' ? '<button class="icon-btn" onclick="devOne(\'' + esc(d.guid) + '\',\'approve\')">授权</button> ' : '') +
+        (d.status !== 'blocked'
+          ? '<button class="icon-btn" onclick="devOne(\'' + esc(d.guid) + '\',\'block\')">拉黑</button> '
+          : '<button class="icon-btn" onclick="devOne(\'' + esc(d.guid) + '\',\'unblock\')">解封</button> ') +
+        '<button class="icon-btn" onclick="devOne(\'' + esc(d.guid) + '\',\'delete\')">删除</button>' +
+      '</td></tr>';
+  }).join('');
+  selCount();
+}
+function selCount() {
+  var n = $$('.dev-ck:checked').length;
+  $('#dev-sel').textContent = n ? ('已选 ' + n + ' 台') : '未选择';
+}
+function toggleAll(cb) { $$('.dev-ck').forEach(function (x) { x.checked = cb.checked; }); selCount(); }
+function devBulk(action) {
+  var ids = $$('.dev-ck:checked').map(function (x) { return x.value; });
+  if (!ids.length) return toast('先勾选设备', 'bad');
+  devAction(action, ids);
+}
+async function devOne(guid, action) { devAction(action, [guid]); }
+async function devAction(action, ids) {
+  var j = await api('/devices', { method: 'POST', body: { action: action, ids: ids || [] } });
+  if (j.ok) { toast('已处理 ' + (j.n || 0) + ' 台', 'ok'); loadDevices(); }
+  else toast(j.msg || '操作失败', 'bad');
+}
+async function loadDevices() {
+  var j = await api('/devices');
+  if (!j.ok) return;
+  S.dev = j.list || []; S.devCounts = j.counts || {};
+  renderDevices();
+}
+$$('#dev-chips button').forEach(function (b) {
+  b.onclick = function () {
+    $$('#dev-chips button').forEach(function (x) { x.classList.remove('on'); });
+    b.classList.add('on'); S.devStatus = b.dataset.st; renderDevices();
+  };
+});
+
+/* ============================ 会话 ============================ */
+async function loadSession() {
+  var j = await api('/session');
+  if (!j.ok) return;
+  var s = j.session || {};
+  var src = $('#sess-source');
+  if (src) {
+    src.textContent = s.source_hint || '数据来源未知';
+    src.className = 'pill ' + (s.source === 'pool' ? 'acc' : 'n');
+    src.title = s.source_id ? ('生效账号 ID ' + s.source_id) : '';
+  }
+  var rows = [
+    kv('状态', s.logged_in ? '<span class="pill ok">已登录</span>' : '<span class="pill blocked">未登录</span>'),
+    kv('vuserid', '<span class="mono">' + esc(s.vuserid || '—') + '</span>'),
+    kv('openid 尾号', '<span class="mono">' + esc(s.openid_tail || '—') + '</span>'),
+    kv('refresh_token', s.has_refresh_token ? '<span class="pill ok">有</span>' : '<span class="pill n">无</span>'),
+    kv('更新时间', ago(s.updated_at)),
+    kv('过期时间', s.expire_at ? fmtDate(s.expire_at) : '—')
+  ];
+  if (s.last_error) rows.push('<div class="warnbar" style="margin:6px 0 0">' + esc(s.last_error) + '</div>');
+  if (s.cookie_masked) {
+    rows.push('<div class="muted" style="margin-top:10px;margin-bottom:4px">当前下发内容（脱敏）</div>' +
+      '<div class="mono" style="font-size:11px;color:#8f9ab0;word-break:break-all">' + esc(s.cookie_masked) + '</div>');
+  }
+  $('#sess-view').innerHTML = rows.join('');
+}
+async function saveSession() {
+  var raw = $('#sess-input').value.trim();
+  if (!raw) return toast('先粘贴 cookie', 'bad');
+  var j = await api('/session', { method: 'POST', body: { cookie: raw } });
+  if (j.ok) { toast('会话已保存并开始下发', 'ok'); $('#sess-input').value = ''; loadSession(); refresh(); }
+  else toast(j.msg || '保存失败', 'bad');
+}
+async function testSession() {
+  var j = await api('/session/test', { method: 'POST' });
+  toast(j.msg || (j.ok ? '可用' : '不可用'), j.ok ? 'ok' : 'bad');
+}
+async function clearSession() {
+  if (!confirm('确定清除中转持有的会员会话？客户端将失去 VIP 权益。')) return;
+  var j = await api('/session/clear', { method: 'POST' });
+  if (j.ok) { toast('已清除', 'ok'); loadSession(); refresh(); }
+}
+
+/* ============================ 身份 ============================ */
+var ID_FIELDS = [
+  ['guid', '设备 GUID', '32 位十六进制'],
+  ['qimei36', 'QIMEI36', '36 位，前 16 位作 qimei'],
+  ['model', '机型', '如 PGT-AN10'],
+  ['brand', '品牌', '如 HUAWEI'],
+  ['build', 'Build', '如 HUAWEIPGT-AN10'],
+  ['android_id', 'Android ID', '16 位十六进制'],
+  ['sdk', 'SDK 版本', '如 33'],
+  ['omgid', 'OMGID', '如 omg + 16 位']
+];
+async function loadIdentity() {
+  var j = await api('/identity');
+  if (!j.ok) return;
+  var d = j.device || {};
+  $('#id-form').innerHTML = ID_FIELDS.map(function (f) {
+    return '<div><label class="muted" style="display:block;margin-bottom:5px">' + f[1] +
+      ' <span style="color:#5d6577">· ' + f[2] + '</span></label>' +
+      '<input id="id-' + f[0] + '" class="mono" value="' + esc(d[f[0]] || '') + '"></div>';
+  }).join('');
+}
+async function saveIdentity() {
+  var body = {};
+  ID_FIELDS.forEach(function (f) {
+    var el = $('#id-' + f[0]);
+    if (el) body[f[0]] = el.value.trim();
+  });
+  var j = await api('/identity', { method: 'POST', body: body });
+  if (j.ok) { toast('身份已更新，客户端需重进生效', 'ok'); loadIdentity(); loadDevices(); }
+  else toast(j.msg || '保存失败', 'bad');
+}
+function regenIdentity() {
+  confirmBox('重新生成设备身份', '将随机生成新的 guid、qimei36、android_id、omgid，机型保持不变。客户端重进后生效。', function () {
+    api('/identity', { method: 'POST', body: { regen: true } }).then(function (j) {
+      if (j.ok) { toast('已生成新身份', 'ok'); loadIdentity(); loadDevices(); }
+      else toast(j.msg || '失败', 'bad');
+    });
+  });
+}
+
+/* ============================ 播放 ============================ */
+async function loadPlayback() {
+  var j = await api('/settings');
+  if (!j.ok) return;
+  var s = j.settings || {};
+  $('#p-defn').value = s.default_defn || 'hd';
+  $('#p-max').value = s.max_plays || 0;
+  $('#gate-btn').textContent = s.gate_on ? '已开启 · 点此关闭' : '未开启 · 点此启用';
+  $('#gate-btn').className = s.gate_on ? 'primary' : '';
+  $('#code').textContent = s.access_code || '--------';
+  var srv = (S.ov && S.ov.server) || {};
+  $('#up-view').innerHTML = [
+    kv('getinfo', '<span class="mono" style="font-size:11px">' + esc(srv.upstream || '-') + '</span>'),
+    kv('API 代理', '<span class="mono" style="font-size:11px">' + esc(srv.api_host || '-') + '</span>'),
+    kv('客户端版本', esc(srv.appver || '-')),
+    kv('播放接口', '<span class="mono">/play</span>')
+  ].join('');
+  $('#access-view').innerHTML = [
+    kv('中转地址', '<span class="mono">' + esc(srv.base || '-') + '</span>'),
+    kv('bootstrap', '<span class="mono">' + esc((srv.base || '') + '/bootstrap') + '</span>'),
+    kv('播放', '<span class="mono">' + esc((srv.base || '') + '/play?vid=&defn=' + (s.default_defn || 'hd')) + '</span>'),
+    kv('接入闸', s.gate_on ? '<span class="pill ok">开启</span>' : '<span class="pill n">关闭</span>')
+  ].join('');
+}
+async function savePlayback() {
+  var j = await api('/settings', {
+    method: 'POST',
+    body: { default_defn: $('#p-defn').value, max_plays: parseInt($('#p-max').value || '0', 10) }
+  });
+  if (j.ok) toast('播放策略已保存', 'ok'); else toast(j.msg || '保存失败', 'bad');
+}
+async function toggleGate() {
+  var on = !(S.ov && S.ov.gate && S.ov.gate.on);
+  var j = await api('/settings', { method: 'POST', body: { gate_on: on } });
+  if (j.ok) { toast(on ? '接入闸已开启' : '接入闸已关闭', 'ok'); refresh(); }
+}
+function copyCode() {
+  var c = $('#code').textContent.trim();
+  navigator.clipboard.writeText(c).then(function () { toast('已复制 ' + c, 'ok'); },
+    function () { toast('复制失败，请手动选择', 'bad'); });
+}
+function regenCode() {
+  api('/settings', { method: 'POST', body: { regen_code: true } }).then(function (j) {
+    if (j.ok) { toast('接入码已重置', 'ok'); refresh(); }
+  });
+}
+
+/* ============================ 日志 ============================ */
+async function loadLogs() {
+  var cat = $('#log-cat').value;
+  var j = await api('/logs?limit=300' + (cat ? '&cat=' + encodeURIComponent(cat) : ''));
+  if (!j.ok) return;
+  var cats = j.cats || [];
+  var sel = $('#log-cat');
+  var cur = sel.value;
+  sel.innerHTML = '<option value="">全部分类</option>' + cats.map(function (c) {
+    return '<option value="' + esc(c) + '"' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>';
+  }).join('');
+  var list = j.list || [];
+  if (!list.length) { $('#logbox').innerHTML = '<div class="empty">暂无日志</div>'; return; }
+  var lvMap = { info: '', warn: 'warn', err: 'err' };
+  $('#logbox').innerHTML = list.map(function (l) {
+    return '<div class="logline ' + (lvMap[l.lv] || '') + '">' +
+      '<span class="t">' + fmtDate(l.t) + '</span>' +
+      '<span class="c">' + esc(l.cat) + '</span>' +
+      '<span class="m">' + esc(l.msg) + '</span></div>';
+  }).join('');
+}
+async function clearLogs() {
+  if (!confirm('清空全部日志？')) return;
+  await api('/logs/clear', { method: 'POST' });
+  loadLogs();
+}
+
+/* ============================ 系统 ============================ */
+async function changePw() {
+  var o = $('#pw-old').value, n = $('#pw-new').value, n2 = $('#pw-new2').value;
+  if (n !== n2) return toast('两次新密码不一致', 'bad');
+  var j = await api('/password', { method: 'POST', body: { old: o, new: n } });
+  if (j.ok) { toast('密码已更新，请重新登录', 'ok'); setTimeout(showLogin, 700); }
+  else toast(j.msg || '修改失败', 'bad');
+}
+async function exportData(redact) {
+  var j = await api('/export' + (redact ? '?redact=1' : ''));
+  if (!j.ok) return;
+  var blob = new Blob([JSON.stringify(j.data, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'relay-backup-' + new Date().toISOString().slice(0, 10) + (redact ? '-safe' : '') + '.json';
+  a.click();
+  toast('备份已导出', 'ok');
+}
+function purgeDevices() {
+  confirmBox('清空设备台账', '将删除全部设备记录（不影响设备身份与会话）。确定继续？', function () {
+    api('/devices', { method: 'POST', body: { action: 'purge', ids: [] } }).then(function (j) {
+      if (j.ok) { toast('已清空 ' + (j.n || 0) + ' 条', 'ok'); loadDevices(); refresh(); }
+    });
+  });
+}
+function confirmBox(title, desc, onOk) {
+  var m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = '<div class="mc"><h3>' + esc(title) + '</h3><p>' + esc(desc) + '</p>' +
+    '<div class="row end"><button onclick="this.closest(\'.modal\').remove()">取消</button>' +
+    '<button class="danger" id="mb-ok">确定</button></div></div>';
+  document.body.appendChild(m);
+  $('#mb-ok', m).onclick = function () { m.remove(); onOk(); };
+}
+async function loadSystem() {
+  var j = await api('/system');
+  if (!j.ok) return;
+  $('#state-path').textContent = j.state_path || 'state.json';
+  $('#sys-view').innerHTML = [
+    kv('服务版本', esc(j.version || '-')),
+    kv('Python', esc(j.python || '-')),
+    kv('平台', esc(j.platform || '-')),
+    kv('监听', '<span class="mono">' + esc(j.listen || '-') + '</span>'),
+    kv('状态文件', '<span class="mono" style="font-size:11px">' + esc(j.state_path || '-') + '</span>'),
+    kv('启动时间', fmtDate(j.started_at))
+  ].join('');
+}
+
+/* ============================ 刷新 ============================ */
+/* ============================ 账号池 ============================ */
+var ACC = { list: [], sum: null, pairTimer: null, pairTok: null };
+var SRC = { qr: '扫码', manual: '手动导入', legacy: '旧会话迁移', client: '客户端上报' };
+
+async function loadAccounts() {
+  var j = await api('/accounts');
+  if (!j.ok) return;
+  ACC.list = j.list || [];
+  ACC.sum = j.summary || {};
+  renderAccounts();
+}
+
+function renderAccounts() {
+  var s = ACC.sum || {};
+  $('#a-count').textContent = num(s.count || 0);
+  $('#a-count-s').textContent = '启用 ' + num(s.enabled || 0);
+  $('#a-usable').textContent = num(s.usable || 0);
+  $('#a-off').textContent = num((s.count || 0) - (s.enabled || 0));
+  $('#a-primary').textContent = s.primary_label || '未指定';
+  $('#a-primary-s').textContent = s.vuserid ? ('尾号 ' + String(s.vuserid).slice(-6)) : '无可用凭据';
+  $('#a-state').textContent = s.logged_in ? '已就绪' : '未就绪';
+  $('#a-state').style.color = s.logged_in ? 'var(--ok)' : 'var(--warn)';
+  $('#a-state-s').textContent = s.logged_in ? '主账号可下发' : '请入池后设为主账号';
+
+  var last = 0;
+  ACC.list.forEach(function (a) { if (a.created_at > last) last = a.created_at; });
+  $('#a-last').textContent = last ? ago(last) : '—';
+
+  var body = $('#acc-body');
+  if (!ACC.list.length) {
+    body.innerHTML = '<tr><td colspan="8" class="empty">账号池为空 · 点右上角「扫码添加账号」</td></tr>';
+    $('#acc-hint').textContent = '';
+    return;
+  }
+  body.innerHTML = ACC.list.map(function (a) {
+    var st = a.primary ? '<span class="pill acc">主账号</span>'
+      : (!a.enabled ? '<span class="pill n">已停用</span>'
+        : (a.usable ? '<span class="pill n">备用</span>' : '<span class="pill pending">缺凭据</span>'));
+    var dev = a.device && a.device.model
+      ? esc(a.device.model) + '<div class="sub">' + esc(a.device.guid || '').slice(0, 12) + '</div>'
+      : '<span class="muted">—</span>';
+    var ops = (a.primary ? '' :
+      '<button class="icon-btn" onclick="accAction(\'primary\',\'' + esc(a.id) + '\')">设为主</button> ') +
+      (a.enabled
+        ? '<button class="icon-btn" onclick="accAction(\'disable\',\'' + esc(a.id) + '\')">停用</button> '
+        : '<button class="icon-btn" onclick="accAction(\'enable\',\'' + esc(a.id) + '\')">启用</button> ') +
+      '<button class="icon-btn" onclick="accRename(\'' + esc(a.id) + '\',\'' +
+        esc(a.label).replace(/'/g, '') + '\')">改名</button> ' +
+      '<button class="danger icon-btn" onclick="accAction(\'delete\',\'' + esc(a.id) + '\')">删除</button>';
+    return '<tr>' +
+      '<td><b>' + esc(a.label || a.id) + '</b><div class="sub">' + esc(a.id) + '</div></td>' +
+      '<td>' + (SRC[a.source] || esc(a.source || '—')) + '</td>' +
+      '<td>' + (a.vuserid_tail ? '…' + esc(a.vuserid_tail) : '<span class="muted">—</span>') + '</td>' +
+      '<td>' + (a.has_refresh ? '<span class="pill ok">有</span>' : '<span class="muted">无</span>') + '</td>' +
+      '<td>' + dev + '</td>' +
+      '<td>' + ago(a.updated_at) + '</td>' +
+      '<td>' + st + '</td>' +
+      '<td>' + ops + '</td></tr>';
+  }).join('');
+  $('#acc-hint').textContent = '共 ' + ACC.list.length + ' 个账号';
+}
+
+async function accAction(action, id) {
+  if (action === 'delete' && !confirm('删除该账号？')) return;
+  var j = await api('/accounts', { method: 'POST', body: { action: action, id: id } });
+  if (!j.ok) { alert(j.msg || '操作失败'); return; }
+  loadAccounts();
+}
+async function accRename(id, cur) {
+  var v = prompt('账号备注名', cur || '');
+  if (v === null) return;
+  await api('/accounts', { method: 'POST', body: { action: 'rename', id: id, label: v } });
+  loadAccounts();
+}
+async function accPurge() {
+  if (!confirm('清空整个账号池？所有账号都会被删除，客户端会立刻失去会员权益。')) return;
+  var j = await api('/accounts', { method: 'POST', body: { action: 'purge' } });
+  if (j.ok) { loadAccounts(); }
+}
+
+function stopPairPoll() {
+  if (ACC.pairTimer) { clearInterval(ACC.pairTimer); ACC.pairTimer = null; }
+}
+function closePair() {
+  stopPairPoll();
+  $('#pairModal').classList.add('hide');
+}
+async function openPair() {
+  $('#pairModal').classList.remove('hide');
+  $('#qrBox').innerHTML = '';
+  $('#pairUrl').textContent = '';
+  $('#pairDot').style.background = 'var(--warn)';
+  $('#pairState').textContent = '正在生成…';
+  await renewPair();
+}
+async function renewPair() {
+  stopPairPoll();
+  var j = await api('/pair/new', { method: 'POST', body: { ttl: 300 } });
+  if (!j.ok || !j.svg) {
+    $('#pairState').textContent = j.msg || '二维码生成失败';
+    $('#pairDot').style.background = 'var(--err)';
+    return;
+  }
+  ACC.pairTok = j.token;
+  $('#qrBox').innerHTML =
+    '<div style="background:#fff;padding:10px;border-radius:10px;width:236px;height:236px;' +
+    'display:flex;align-items:center;justify-content:center">' +
+    '<div style="width:100%;height:100%">' + j.svg + '</div></div>';
+  $('#pairUrl').textContent = j.url;
+  $('#pairState').textContent = '等待手机端上报…';
+  $('#pairDot').style.background = 'var(--warn)';
+  var ttl = j.ttl || 300, t0 = Date.now();
+  ACC.pairTimer = setInterval(async function () {
+    var st;
+    try { st = await api('/pair/' + ACC.pairTok); } catch (e) { return; }
+    var sec = Math.max(0, ttl - Math.floor((Date.now() - t0) / 1000));
+    if (st.state === 'done') {
+      stopPairPoll();
+      $('#pairDot').style.background = 'var(--ok)';
+      $('#pairState').textContent = '已入池 · ' + (((st.account || {}).label) || '');
+      loadAccounts();
+    } else if (st.state === 'expired' || st.state === 'unknown' || st.state === 'cancelled') {
+      stopPairPoll();
+      $('#pairDot').style.background = 'var(--err)';
+      $('#pairState').textContent = '已失效 · 点「换一张」重新生成';
+    } else {
+      $('#pairState').textContent = '等待手机端上报… 剩余 ' + sec + ' 秒';
+    }
+  }, 1500);
+}
+
+async function refresh() {
+  try {
+    if (S.tab === 'overview' || !S.ov) {
+      var o = await api('/overview');
+      if (o.ok) renderOverview(o);
+    }
+    if (S.tab === 'devices') await loadDevices();
+    if (S.tab === 'session') await loadSession();
+    if (S.tab === 'accounts') await loadAccounts();
+    if (S.tab === 'identity') await loadIdentity();
+    if (S.tab === 'playback' || S.tab === 'access') await loadPlayback();
+    if (S.tab === 'logs') await loadLogs();
+    if (S.tab === 'system') await loadSystem();
+  } catch (e) { /* 401 已在 api() 处理 */ }
+}
+async function boot() {
+  var h = (location.hash || '').replace('#', '');
+  if (!TITLES[h]) h = 'overview';
+  go(h);
+  // 支持 ?pair=1 直接唤起配对弹窗，方便书签与脚本
+  if (/[?&]pair=1/.test(location.search)) setTimeout(openPair, 400);
+  setInterval(function () {
+    if (!$('#app').classList.contains('on')) return;
+    if (S.tab === 'overview') api('/overview').then(function (o) { if (o.ok) renderOverview(o); }).catch(function () {});
+  }, 15000);
+  setInterval(function () {
+    if (!$('#app').classList.contains('on')) return;
+    if (S.tab === 'logs') loadLogs();
+  }, 10000);
+}
+window.addEventListener('hashchange', function () {
+  var h = (location.hash || '').replace('#', '');
+  if (TITLES[h] && h !== S.tab) go(h);
+});
+
+/* 启动：先探一次接口，401 就显示登录 */
+(async function () {
+  try {
+    var r = await fetch('/panel-api/overview', { credentials: 'same-origin' });
+    if (r.status === 401) { showLogin(); return; }
+    $('#app').classList.add('on');
+    boot();
+  } catch (e) { showLogin(); }
+})();
+</script>
+</body>
+</html>
